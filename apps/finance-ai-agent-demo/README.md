@@ -22,7 +22,7 @@ Flask API (Python / eventlet)
         |
    python-oracledb (thin mode)
         |
-Oracle AI Database 26ai (Docker)
+Oracle AI Database 26ai (container runtime)
   |-- Relational Tables (SQL)
   |-- Vector Indexes (HNSW, 768-dim cosine)
   |-- Property Graph (SQL Property Graph)
@@ -37,7 +37,7 @@ Oracle AI Database 26ai (Docker)
 
 ## Prerequisites
 
-- Docker (for Oracle Database)
+- Apple's `container` CLI on macOS for Oracle Database, or Docker via `AFSA_CONTAINER_CLI=docker`
 - Python 3.11+
 - Node.js 18+
 - OpenAI API key
@@ -52,7 +52,13 @@ All commands below assume you are in the `apps/finance-ai-agent-demo/` directory
 bash scripts/setup_db.sh
 ```
 
-This pulls the Oracle Free image, starts the container, fixes the listener for ARM Macs, and configures 512MB of vector memory for HNSW indexes. The first run takes 2-3 minutes while Oracle initializes.
+This uses Apple's `container` command by default. It starts `container` services when needed, pulls the Oracle Free image, starts the container, fixes the listener for ARM Macs, and configures 512MB of vector memory for HNSW indexes. The first run takes 2-3 minutes while Oracle initializes.
+
+If you need to run the same script with Docker instead, set `AFSA_CONTAINER_CLI`:
+
+```bash
+AFSA_CONTAINER_CLI=docker bash scripts/setup_db.sh
+```
 
 ### 2. Setup Environment
 
@@ -236,9 +242,9 @@ finance-ai-agent-demo/
 |   |-- index.html
 |
 |-- scripts/
-|   |-- setup_db.sh            # Docker setup for Oracle Database
+|   |-- setup_db.sh            # Container runtime setup for Oracle Database
 |   |-- seed_data.py           # Database schema + seed runner
-|-- docker-compose.yml
+|-- docker-compose.yml         # Docker Compose alternative for Docker users
 |-- .env.example
 ```
 
@@ -280,7 +286,7 @@ This mode exists to demonstrate the operational and architectural trade-offs of 
 | Spatial                | Oracle Spatial (SDO_GEOMETRY, R-tree) | PostGIS                             |
 | Full-Text Search       | Oracle Text (CONTAINS)                | PostgreSQL tsvector / ts_query      |
 | Connections needed     | 1                                     | 4                                   |
-| Docker containers      | 1                                     | 4                                   |
+| Containers             | 1                                     | 4                                   |
 | Cross-paradigm queries | Yes (single SQL with CTEs)            | No (application-level joins)        |
 | Consistency model      | ACID (single engine)                  | Eventually consistent across stores |
 
@@ -291,6 +297,8 @@ docker-compose -f docker-compose.sprawl.yml up -d
 # or
 bash scripts/setup_sprawl.sh
 ```
+
+The sprawl mode still uses Docker Compose because Apple's `container` CLI does not provide a Compose-compatible workflow. The standard converged Oracle path above is the recommended macOS `container` flow.
 
 Then set `ARCH_MODE=sprawl` in your `.env` file and run the same backend/frontend commands as the standard quick start:
 

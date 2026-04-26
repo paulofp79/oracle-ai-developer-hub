@@ -10,6 +10,10 @@ from werkzeug.utils import secure_filename
 logger = logging.getLogger(__name__)
 
 api_bp = Blueprint("api", __name__)
+DATABASE_UNAVAILABLE_ERROR = (
+    "Database not available. Start the Oracle database container with "
+    "`bash scripts/setup_db.sh` and restart the server."
+)
 
 # These get set by app.py during init
 _app_state = {}
@@ -84,11 +88,7 @@ def chat():
         return jsonify({"error": "No message provided"}), 400
 
     if _app_state.get("memory_manager") is None:
-        return jsonify(
-            {
-                "error": "Database not available. Start Oracle Docker container and restart the server."
-            }
-        ), 503
+        return jsonify({"error": DATABASE_UNAVAILABLE_ERROR}), 503
 
     _app_state["query_logger"].clear()
 
@@ -120,11 +120,7 @@ def list_threads():
     """List all conversation threads."""
     mm = _require_memory_manager()
     if mm is None:
-        return jsonify(
-            {
-                "error": "Database not available. Start Oracle Docker container and restart the server."
-            }
-        ), 503
+        return jsonify({"error": DATABASE_UNAVAILABLE_ERROR}), 503
     threads = mm.get_threads()
     return jsonify(threads)
 
@@ -141,11 +137,7 @@ def get_thread_messages(thread_id):
     """Get full message history for a thread."""
     mm = _require_memory_manager()
     if mm is None:
-        return jsonify(
-            {
-                "error": "Database not available. Start Oracle Docker container and restart the server."
-            }
-        ), 503
+        return jsonify({"error": DATABASE_UNAVAILABLE_ERROR}), 503
     messages = mm.read_conversational_memory_raw(thread_id)
     return jsonify(messages)
 
@@ -159,11 +151,7 @@ def clear_thread_messages(thread_id):
 
     mm = _require_memory_manager()
     if mm is None:
-        return jsonify(
-            {
-                "error": "Database not available. Start Oracle Docker container and restart the server."
-            }
-        ), 503
+        return jsonify({"error": DATABASE_UNAVAILABLE_ERROR}), 503
     count = mm.delete_thread_messages(thread_id)
     return jsonify({"thread_id": thread_id, "messages_deleted": count})
 
@@ -173,11 +161,7 @@ def search_threads(thread_id_fragment):
     """Search for a thread by partial ID match."""
     mm = _require_memory_manager()
     if mm is None:
-        return jsonify(
-            {
-                "error": "Database not available. Start Oracle Docker container and restart the server."
-            }
-        ), 503
+        return jsonify({"error": DATABASE_UNAVAILABLE_ERROR}), 503
     threads = mm.get_threads(limit=100)
     matches = [t for t in threads if thread_id_fragment.lower() in t["thread_id"].lower()]
     return jsonify(matches)
@@ -249,11 +233,7 @@ def context_usage(thread_id):
 
     mm = _require_memory_manager()
     if mm is None:
-        return jsonify(
-            {
-                "error": "Database not available. Start Oracle Docker container and restart the server."
-            }
-        ), 503
+        return jsonify({"error": DATABASE_UNAVAILABLE_ERROR}), 503
     try:
         context = mm.read_conversational_memory(thread_id)
     except Exception as e:
@@ -283,11 +263,7 @@ def compact_context(thread_id):
 
     mm = _require_memory_manager()
     if mm is None:
-        return jsonify(
-            {
-                "error": "Database not available. Start Oracle Docker container and restart the server."
-            }
-        ), 503
+        return jsonify({"error": DATABASE_UNAVAILABLE_ERROR}), 503
 
     try:
         before_ctx = mm.read_conversational_memory(thread_id)

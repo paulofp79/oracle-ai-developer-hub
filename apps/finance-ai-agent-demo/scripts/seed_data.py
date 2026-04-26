@@ -17,55 +17,93 @@ from database.setup import create_user_if_needed, run_full_setup  # noqa: E402
 ORACLE_CONTAINER_NAME = "oracle-ai-demo"
 
 
-def check_docker_ready():
-    """Check that Docker is running and the Oracle container is available."""
-    docker_bin = shutil.which("docker")
-    if docker_bin is None:
-        print("ERROR: Docker is not installed (or not on your PATH).")
-        print("  Install Docker Desktop from https://www.docker.com/products/docker-desktop")
+def get_container_cli():
+    """Return the configured container CLI, defaulting to Apple's container command."""
+    configured = os.environ.get("AFSA_CONTAINER_CLI")
+    if configured:
+        return configured
+    if shutil.which("container"):
+        return "container"
+    return "docker"
+
+
+def run_container_cli(container_cli, args, **kwargs):
+    return subprocess.run([container_cli, *args], **kwargs)
+
+
+def check_container_ready():
+    """Check that the container runtime and Oracle container are available."""
+    container_cli = get_container_cli()
+    if shutil.which(container_cli) is None:
+        print(f"ERROR: '{container_cli}' is not installed (or not on your PATH).")
+        if container_cli == "container":
+            print("  Install Apple's container CLI and run: container system start")
+        else:
+            print("  Install Docker Desktop from https://www.docker.com/products/docker-desktop")
         sys.exit(1)
 
-    # Check if the Docker daemon is responsive
+    # Check if the container runtime is responsive.
     try:
-        subprocess.run(
-            ["docker", "info"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=10,
-        )
+        if container_cli == "container":
+            run_container_cli(
+                container_cli,
+                ["system", "status"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=10,
+            )
+        else:
+            run_container_cli(
+                container_cli,
+                ["info"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=10,
+            )
     except (subprocess.SubprocessError, OSError):
-        print("ERROR: Docker daemon is not running.")
-        print("  Please start Docker Desktop and wait for it to be ready, then re-run this script.")
+        print(f"ERROR: '{container_cli}' runtime is not running.")
+        if container_cli == "container":
+            print("  Run: container system start")
+        else:
+            print(
+                "  Please start Docker Desktop and wait for it to be ready, "
+                "then re-run this script."
+            )
         sys.exit(1)
 
     # Check if the Oracle container exists and is running
-    result = subprocess.run(
-        ["docker", "inspect", "-f", "{{.State.Status}}", ORACLE_CONTAINER_NAME],
+    result = run_container_cli(
+        container_cli,
+        ["inspect", ORACLE_CONTAINER_NAME],
         capture_output=True,
         text=True,
     )
     if result.returncode != 0:
         print(f"ERROR: Container '{ORACLE_CONTAINER_NAME}' not found.")
-        print("  Start it with:  docker compose up -d")
+        print("  Start it with:  bash scripts/setup_db.sh")
         sys.exit(1)
 
-    status = result.stdout.strip()
-    if status != "running":
-        print(
-            f"ERROR: Container '{ORACLE_CONTAINER_NAME}' exists but is not running (status: {status})."
-        )
-        print("  Start it with:  docker compose up -d")
+    result = run_container_cli(
+        container_cli,
+        ["exec", ORACLE_CONTAINER_NAME, "true"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    if result.returncode != 0:
+        print(f"ERROR: Container '{ORACLE_CONTAINER_NAME}' exists but is not running.")
+        print("  Start it with:  bash scripts/setup_db.sh")
         sys.exit(1)
 
-    print(f"  Docker is running and container '{ORACLE_CONTAINER_NAME}' is up.\n")
+    print(f"  {container_cli} is running and container '{ORACLE_CONTAINER_NAME}' is up.\n")
 
 
 def main():
     print("=== AFSA - Database Setup & Seed ===\n")
 
-    # Pre-flight: make sure Docker + Oracle container are available
-    print("Checking Docker environment...")
-    check_docker_ready()
+    # Pre-flight: make sure container runtime + Oracle container are available
+    print("Checking container environment...")
+    check_container_ready()
 
     # Load embedding model
     print("Loading embedding model...")
